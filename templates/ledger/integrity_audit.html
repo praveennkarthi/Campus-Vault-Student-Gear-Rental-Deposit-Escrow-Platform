@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+
+{% block title %}Ledger Integrity Audit — CampusVault{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold mb-0">Live Financial Invariant &amp; Hash-Chain Audit</h3>
+    <p class="text-muted small mb-0">
+      Real-time verification across all double-entry ledger entries, escrow holds, and SHA-256 hash links.
+    </p>
+  </div>
+  {% if report.all_passed %}
+    <span class="badge bg-success fs-6 px-3 py-2">
+      <i class="bi bi-shield-fill-check me-1"></i>ALL INVARIANTS VERIFIED
+    </span>
+  {% else %}
+    <span class="badge bg-danger fs-6 px-3 py-2">
+      <i class="bi bi-exclamation-triangle-fill me-1"></i>INTEGRITY ALERT
+    </span>
+  {% endif %}
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card cv-card p-3 h-100">
+      <div class="small text-muted">Double-Entry Balance</div>
+      <div class="fs-5 fw-bold {% if report.balanced %}text-success{% else %}text-danger{% endif %}">
+        {% if report.balanced %}PASS{% else %}FAIL{% endif %}
+      </div>
+      <div class="small text-muted mt-1">
+        Debits: ₹{{ report.total_debits }}<br />
+        Credits: ₹{{ report.total_credits }}
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card cv-card p-3 h-100">
+      <div class="small text-muted">Closed-Loop Zero-Sum</div>
+      <div class="fs-5 fw-bold {% if report.wallet_sum_zero %}text-success{% else %}text-danger{% endif %}">
+        {% if report.wallet_sum_zero %}PASS (₹0.00){% else %}FAIL (₹{{ report.wallet_sum }}){% endif %}
+      </div>
+      <div class="small text-muted mt-1">Sum across all student &amp; system wallets</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card cv-card p-3 h-100">
+      <div class="small text-muted">Escrow Pool Parity</div>
+      <div class="fs-5 fw-bold {% if report.escrow_matches %}text-success{% else %}text-danger{% endif %}">
+        {% if report.escrow_matches %}PASS{% else %}FAIL{% endif %}
+      </div>
+      <div class="small text-muted mt-1">
+        Pool: ₹{{ report.escrow_pool_balance }}<br />
+        Held Bookings: ₹{{ report.active_bookings_hold }}
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card cv-card p-3 h-100">
+      <div class="small text-muted">SHA-256 Hash Chain</div>
+      <div class="fs-5 fw-bold {% if report.hash_chain_valid %}text-success{% else %}text-danger{% endif %}">
+        {% if report.hash_chain_valid %}INTACT{% else %}TAMPERED{% endif %}
+      </div>
+      <div class="small text-muted mt-1">{{ report.hash_chain_checked_count }} transactions verified</div>
+    </div>
+  </div>
+</div>
+
+<div class="card cv-card overflow-hidden">
+  <div class="card-header bg-white py-3">
+    <h5 class="fw-bold mb-0">Recent Hash-Chained Transactions</h5>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>TX#</th>
+          <th>Type &amp; Description</th>
+          <th>Prev Hash → TX Hash</th>
+          <th>Entries</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for tx in recent_transactions %}
+          <tr>
+            <td class="fw-bold">#{{ tx.pk }}</td>
+            <td>
+              <div class="fw-semibold small">{{ tx.get_tx_type_display }}</div>
+              <div class="small text-muted">{{ tx.description }}</div>
+            </td>
+            <td class="mono-hash text-muted">
+              prev: {{ tx.prev_hash|slice:":12" }}...<br />
+              hash: <strong class="text-dark">{{ tx.tx_hash|slice:":16" }}...</strong>
+            </td>
+            <td class="small">
+              {% for e in tx.entries.all %}
+                <div>
+                  <span class="badge {% if e.entry_type == 'DEBIT' %}bg-danger-subtle text-danger{% else %}bg-success-subtle text-success{% endif %}">
+                    {{ e.entry_type }}
+                  </span>
+                  {{ e.wallet.label }}: ₹{{ e.amount }}
+                </div>
+              {% endfor %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4" class="text-center py-4 text-muted">No transactions recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

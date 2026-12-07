@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+
+{% block title %}My Student Wallet &amp; Ledger — CampusVault{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+  <div class="col-lg-5">
+    <div class="card cv-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-start mb-3">
+        <div>
+          <div class="small text-muted">Available Student Balance</div>
+          <div class="display-6 fw-bold text-primary">₹{{ wallet.balance }}</div>
+        </div>
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+          <i class="bi bi-shield-check me-1"></i>Double-Entry Protected
+        </span>
+      </div>
+
+      <div class="bg-light rounded p-3 mb-4 small d-flex justify-content-between">
+        <span class="text-muted">Deposits Currently Held in Escrow:</span>
+        <strong>₹{{ active_locked }}</strong>
+      </div>
+
+      <h6 class="fw-bold mb-2">Simulated Campus UPI Top-Up</h6>
+      <form method="post" action="{% url 'ledger:topup' %}" data-idempotent-form>
+        {% csrf_token %}
+        {{ topup_form.idempotency_key }}
+        <div class="row g-2 mb-2">
+          <div class="col-5">
+            {{ topup_form.amount }}
+          </div>
+          <div class="col-7">
+            {{ topup_form.note }}
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary w-100 fw-semibold">
+          <i class="bi bi-plus-circle me-1"></i>Add Funds to Wallet
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card cv-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0">Wallet Cashflow (Credits vs Debits)</h6>
+        <a href="{% url 'ledger:integrity_audit' %}" class="btn btn-outline-success btn-sm">
+          <i class="bi bi-patch-check me-1"></i>Verify Hash Chain
+        </a>
+      </div>
+      <canvas id="walletChart" height="145"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="card cv-card overflow-hidden">
+  <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+    <h5 class="fw-bold mb-0">Immutable Double-Entry Statement</h5>
+    <span class="small text-muted">Latest 50 entries</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Date</th>
+          <th>Transaction &amp; Description</th>
+          <th>Type</th>
+          <th class="text-end">Amount</th>
+          <th class="text-end">Balance After</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in entries %}
+          <tr>
+            <td class="small text-muted">{{ e.created_at|date:"d M Y, h:i A" }}</td>
+            <td>
+              <div class="fw-semibold small">{{ e.transaction.get_tx_type_display }}</div>
+              <div class="small text-muted">{{ e.transaction.description }}</div>
+              <div class="mono-hash text-muted">SHA-256: {{ e.transaction.tx_hash|slice:":16" }}...</div>
+            </td>
+            <td>
+              <span class="badge {% if e.entry_type == 'CREDIT' %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %}">
+                {{ e.entry_type }}
+              </span>
+            </td>
+            <td class="text-end fw-semibold {% if e.entry_type == 'CREDIT' %}text-success{% else %}text-danger{% endif %}">
+              {% if e.entry_type == 'CREDIT' %}+{% else %}-{% endif %}₹{{ e.amount }}
+            </td>
+            <td class="text-end fw-semibold">₹{{ e.balance_after }}</td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="5" class="text-center py-4 text-muted">No ledger entries yet. Add funds to get started!</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{{ chart_payload|json_script:"wallet-chart-data" }}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+  const chartData = JSON.parse(document.getElementById("wallet-chart-data").textContent);
+  const ctx = document.getElementById("walletChart");
+  if (ctx) {
+    new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: chartData.labels.length ? chartData.labels : ["No Data"],
+        datasets: [
+          {
+            label: "Credits (₹)",
+            data: chartData.credits.length ? chartData.credits : [0],
+            backgroundColor: "rgba(15, 118, 110, 0.8)",
+            borderRadius: 6,
+          },
+          {
+            label: "Debits (₹)",
+            data: chartData.debits.length ? chartData.debits : [0],
+            backgroundColor: "rgba(30, 64, 175, 0.8)",
+            borderRadius: 6,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { position: "bottom" } },
+        scales: { y: { beginAtZero: true } },
+      },
+    });
+  }
+</script>
+{% endblock %}

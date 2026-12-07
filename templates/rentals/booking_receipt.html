@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Escrow Receipt #{{ booking.pk }} — CampusVault{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 no-print">
+  <a href="{% url 'rentals:booking_detail' booking.pk %}" class="text-decoration-none small">
+    <i class="bi bi-arrow-left me-1"></i>Back to Booking #{{ booking.pk }}
+  </a>
+  <button onclick="window.print()" class="btn btn-primary btn-sm">
+    <i class="bi bi-printer me-1"></i>Print / Save PDF Receipt
+  </button>
+</div>
+
+<div class="card cv-card p-4 p-md-5">
+  <div class="d-flex justify-content-between align-items-start border-bottom pb-3 mb-4">
+    <div>
+      <h3 class="fw-bold mb-1">CampusVault Escrow Settlement Receipt</h3>
+      <div class="small text-muted">Booking Reference #CV-{{ booking.pk|stringformat:"05d" }}</div>
+    </div>
+    <span class="badge bg-dark fs-6">{{ booking.get_status_display }}</span>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-6">
+      <div class="small text-muted">Gear Item</div>
+      <div class="fw-bold">{{ booking.item.title }}</div>
+      <div class="small text-muted">Owner: {{ booking.item.owner.get_full_name|default:booking.item.owner.username }}</div>
+    </div>
+    <div class="col-md-6">
+      <div class="small text-muted">Borrower</div>
+      <div class="fw-bold">{{ booking.renter.get_full_name|default:booking.renter.username }}</div>
+      <div class="small text-muted">Period: {{ booking.start_date|date:"d M Y" }} to {{ booking.end_date|date:"d M Y" }} ({{ booking.rental_days }} days)</div>
+    </div>
+  </div>
+
+  <table class="table table-bordered align-middle mb-4">
+    <tbody>
+      <tr>
+        <td>Rental Fee ({{ booking.rental_days }} days × ₹{{ booking.daily_rate_snapshot }}/day)</td>
+        <td class="text-end fw-semibold">₹{{ booking.rental_amount }}</td>
+      </tr>
+      <tr>
+        <td>Security Deposit Held in Escrow</td>
+        <td class="text-end fw-semibold">₹{{ booking.deposit_amount }}</td>
+      </tr>
+      <tr>
+        <td>Platform Escrow Fee (5% of rental)</td>
+        <td class="text-end">₹{{ booking.platform_fee }}</td>
+      </tr>
+      <tr>
+        <td>Late Return Fee Applied</td>
+        <td class="text-end text-danger">₹{{ booking.late_fee }}</td>
+      </tr>
+      <tr>
+        <td>Damage Deduction Applied</td>
+        <td class="text-end text-danger">₹{{ booking.damage_deduction }}</td>
+      </tr>
+      <tr class="table-light fw-bold">
+        <td>Deposit Refunded to Borrower</td>
+        <td class="text-end text-success">₹{{ booking.refunded_deposit_amount }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h6 class="fw-bold mb-2">Cryptographic Ledger Verification Trail</h6>
+  {% for tx in transactions %}
+    <div class="small border rounded p-2 mb-2 bg-light">
+      <strong>TX#{{ tx.pk }} ({{ tx.get_tx_type_display }})</strong> — {{ tx.description }}
+      <div class="mono-hash text-muted">Hash: {{ tx.tx_hash }}</div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

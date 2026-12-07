@@ -1,0 +1,27 @@
+# Python & Virtualenv
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+
+# Environment & Secrets
+.env
+
+# Databases & Logs
+*.sqlite3
+*.log
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Django Static / Media / Test Artifacts
+staticfiles/
+media/
+.pytest_cache/
+htmlcov/
+.coverage

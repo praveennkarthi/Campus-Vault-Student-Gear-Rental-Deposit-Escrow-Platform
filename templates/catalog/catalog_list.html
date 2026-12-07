@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+
+{% block title %}CampusVault — Rent Student Gear Safely with Escrow{% endblock %}
+
+{% block content %}
+<section class="hero-banner p-4 p-md-5 mb-4">
+  <div class="row align-items-center g-4">
+    <div class="col-lg-8">
+      <span class="badge bg-white text-primary fw-semibold mb-2">
+        <i class="bi bi-database-lock me-1"></i>Double-Entry Deposit Escrow
+      </span>
+      <h1 class="fw-bold display-6 mb-2">Rent Calculators, Lab Gear, Cameras &amp; Textbooks on Campus</h1>
+      <p class="mb-0 opacity-75">
+        Borrow short-term from verified seniors and classmates. Security deposits stay safely locked in escrow until OTP-verified return.
+      </p>
+    </div>
+    <div class="col-lg-4">
+      <div class="row g-2 text-center">
+        <div class="col-4">
+          <div class="bg-white bg-opacity-10 rounded-3 p-2">
+            <div class="fs-4 fw-bold">{{ stats.active_items }}</div>
+            <div class="small opacity-75">Active Gear</div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="bg-white bg-opacity-10 rounded-3 p-2">
+            <div class="fs-4 fw-bold">{{ stats.verified_students }}</div>
+            <div class="small opacity-75">Students</div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="bg-white bg-opacity-10 rounded-3 p-2">
+            <div class="fs-4 fw-bold">{{ stats.completed_rentals }}</div>
+            <div class="small opacity-75">Settled</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="card cv-card p-3 mb-4">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold mb-1">Search Gear or Pickup Spot</label>
+      <input type="text" name="q" value="{{ filters.q }}" class="form-control" placeholder="e.g. Casio, DSLR, Library..." />
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">Category</label>
+      <select name="category" class="form-select">
+        <option value="">All Categories</option>
+        {% for val, label in categories %}
+          <option value="{{ val }}" {% if filters.category == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">Department</label>
+      <select name="department" class="form-select">
+        <option value="">All Depts</option>
+        {% for val, label in departments %}
+          <option value="{{ val }}" {% if filters.department == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">Max ₹/Day</label>
+      <input type="number" name="max_rate" value="{{ filters.max_rate }}" class="form-control" min="1" step="10" placeholder="Any" />
+    </div>
+    <div class="col-md-1 d-grid">
+      <button type="submit" class="btn btn-primary"><i class="bi bi-search"></i></button>
+    </div>
+  </form>
+</div>
+
+<div class="row g-4">
+  {% for item in items %}
+    <div class="col-md-6 col-lg-4">
+      <div class="card cv-card cv-item-card h-100 p-3 d-flex flex-column justify-content-between">
+        <div>
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="category-pill">{{ item.get_category_display }}</span>
+            {% if item.avg_rating %}
+              <span class="badge bg-warning-subtle text-dark border border-warning-subtle">
+                ★ {{ item.avg_rating|floatformat:1 }} ({{ item.review_count }})
+              </span>
+            {% else %}
+              <span class="badge bg-light text-muted border">{{ item.get_condition_grade_display }}</span>
+            {% endif %}
+          </div>
+
+          <h5 class="fw-bold mb-1">
+            <a href="{% url 'catalog:item_detail' item.pk %}" class="text-decoration-none text-dark">
+              {{ item.title }}
+            </a>
+          </h5>
+          <p class="text-muted small mb-2">{{ item.description|truncatewords:20 }}</p>
+        </div>
+
+        <div>
+          <div class="d-flex justify-content-between small text-muted mb-2">
+            <span><i class="bi bi-geo-alt me-1"></i>{{ item.pickup_location }}</span>
+            <span><i class="bi bi-person-check me-1"></i>{{ item.owner.username }}</span>
+          </div>
+          <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+            <div>
+              <span class="fs-5 fw-bold text-primary">₹{{ item.daily_rate }}</span>
+              <span class="small text-muted">/day</span>
+              <div class="small text-muted">Deposit: ₹{{ item.security_deposit }}</div>
+            </div>
+            <a href="{% url 'catalog:item_detail' item.pk %}" class="btn btn-outline-primary btn-sm fw-semibold">
+              Check Dates <i class="bi bi-arrow-right ms-1"></i>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  {% empty %}
+    <div class="col-12">
+      <div class="card cv-card p-5 text-center">
+        <h5 class="fw-bold">No matching campus gear found</h5>
+        <p class="text-muted mb-3">Try clearing your filters or be the first student to list an item!</p>
+        <a href="{% url 'catalog:catalog_list' %}" class="btn btn-outline-secondary btn-sm">Reset Filters</a>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+
+{% block title %}Booking #{{ booking.pk }} — CampusVault{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <a href="{% url 'rentals:my_rentals' %}" class="text-decoration-none small">
+    <i class="bi bi-arrow-left me-1"></i>Back to My Rentals
+  </a>
+  <a href="{% url 'rentals:booking_receipt' booking.pk %}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-receipt me-1"></i>Escrow Receipt
+  </a>
+</div>
+
+<div class="card cv-card p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <span class="badge bg-light text-dark border mb-1">Booking #{{ booking.pk }}</span>
+      <h3 class="fw-bold mb-1">{{ booking.item.title }}</h3>
+      <p class="text-muted small mb-0">
+        {{ booking.start_date|date:"d M Y" }} → {{ booking.end_date|date:"d M Y" }}
+        ({{ booking.rental_days }} day{{ booking.rental_days|pluralize }}) ·
+        Pickup at <strong>{{ booking.item.pickup_location }}</strong>
+      </p>
+    </div>
+    <div class="text-end">
+      <div class="small text-muted">Status</div>
+      <span class="fs-6 badge {% if booking.status == 'RETURNED' or booking.status == 'RESOLVED' %}bg-success{% elif booking.status == 'DISPUTED' %}bg-danger{% elif booking.status == 'ACTIVE' %}bg-primary{% elif booking.status == 'CANCELLED' %}bg-secondary{% else %}bg-warning text-dark{% endif %}">
+        {{ booking.get_status_display }}
+      </span>
+    </div>
+  </div>
+
+  <div class="stepper mb-4">
+    <div class="stepper-step {% if booking.status != 'CANCELLED' %}done{% endif %}">
+      1. Deposit Held
+    </div>
+    <div class="stepper-step {% if booking.status in 'ACTIVE,RETURNED,RESOLVED' %}done{% elif booking.status == 'HELD' %}active{% elif booking.status == 'DISPUTED' %}disputed{% endif %}">
+      2. OTP Pickup
+    </div>
+    <div class="stepper-step {% if booking.status in 'RETURNED,RESOLVED' %}done{% elif booking.status == 'ACTIVE' %}active{% elif booking.status == 'DISPUTED' %}disputed{% endif %}">
+      3. Item In Use
+    </div>
+    <div class="stepper-step {% if booking.status in 'RETURNED,RESOLVED' %}done{% elif booking.status == 'DISPUTED' %}disputed{% endif %}">
+      4. Escrow Settled
+    </div>
+  </div>
+
+  <div class="row g-3 bg-light rounded-3 p-3">
+    <div class="col-6 col-md-3">
+      <div class="small text-muted">Rental Fee</div>
+      <div class="fw-bold">₹{{ booking.rental_amount }}</div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="small text-muted">Security Deposit</div>
+      <div class="fw-bold">₹{{ booking.deposit_amount }}</div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="small text-muted">Late / Damage Deducted</div>
+      <div class="fw-bold text-danger">₹{{ booking.late_fee|add:booking.damage_deduction }}</div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="small text-muted">Renter / Owner</div>
+      <div class="small fw-semibold">{{ booking.renter.username }} / {{ booking.item.owner.username }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    {% if is_renter and booking.status in 'HELD,ACTIVE' %}
+      <div class="card cv-card p-4 mb-4 border-primary-subtle">
+        <h5 class="fw-bold mb-2"><i class="bi bi-key me-2 text-primary"></i>Your Verification OTPs</h5>
+        <p class="small text-muted mb-3">
+          Share the matching 6-digit OTP with <strong>{{ booking.item.owner.username }}</strong> in person only when exchanging the item.
+        </p>
+        {% if booking.status == 'HELD' %}
+          <div class="mb-2">
+            <div class="small fw-semibold text-muted">Pickup Handover OTP:</div>
+            <div class="otp-box">{{ booking.handover_otp }}</div>
+          </div>
+        {% elif booking.status == 'ACTIVE' %}
+          <div class="mb-2">
+            <div class="small fw-semibold text-muted">Return Settlement OTP:</div>
+            <div class="otp-box">{{ booking.return_otp }}</div>
+          </div>
+          {% if overdue_days > 0 %}
+            <div class="alert alert-warning small mt-3 mb-0">
+              Overdue by <strong>{{ overdue_days }} day(s)</strong>. Estimated late fee on return: <strong>₹{{ estimated_late_fee }}</strong>.
+            </div>
+          {% endif %}
+        {% endif %}
+      </div>
+    {% endif %}
+
+    {% if is_owner and booking.status == 'HELD' %}
+      <div class="card cv-card p-4 mb-4">
+        <h5 class="fw-bold mb-2">Confirm Pickup Handover</h5>
+        <p class="small text-muted">Enter the 6-digit Handover OTP shown on {{ booking.renter.username }}'s screen.</p>
+        <form method="post" action="{% url 'rentals:confirm_pickup' booking.pk %}">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Handover OTP</label>
+            {{ pickup_form.handover_otp }}
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Condition Notes</label>
+            {{ pickup_form.condition_notes }}
+          </div>
+          <button type="submit" class="btn btn-primary fw-semibold">Verify OTP &amp; Start Rental</button>
+        </form>
+      </div>
+    {% endif %}
+
+    {% if is_owner and booking.status == 'ACTIVE' %}
+      <div class="card cv-card p-4 mb-4">
+        <h5 class="fw-bold mb-2">Confirm Item Return &amp; Release Escrow</h5>
+        {% if overdue_days > 0 %}
+          <div class="alert alert-warning small">
+            This rental is overdue by <strong>{{ overdue_days }} day(s)</strong>. Automatic late fee of <strong>₹{{ estimated_late_fee }}</strong> will be deducted from the deposit.
+          </div>
+        {% endif %}
+        <form method="post" action="{% url 'rentals:complete_return' booking.pk %}" data-idempotent-form>
+          {% csrf_token %}
+          {{ return_form.idempotency_key }}
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Return OTP (from {{ booking.renter.username }})</label>
+            {{ return_form.return_otp }}
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Damage Deduction (₹, max ₹{{ booking.deposit_amount }})</label>
+            {{ return_form.damage_deduction }}
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Return Inspection Notes</label>
+            {{ return_form.notes }}
+          </div>
+          <button type="submit" class="btn btn-success fw-semibold">Verify Return &amp; Settle Escrow</button>
+        </form>
+      </div>
+    {% endif %}
+
+    {% if booking.status == 'HELD' %}
+      <div class="card cv-card p-4 mb-4">
+        <h6 class="fw-bold">Cancel Before Pickup</h6>
+        <p class="small text-muted">Need to cancel? 100% of rent + deposit is refunded immediately to {{ booking.renter.username }}.</p>
+        <form method="post" action="{% url 'rentals:cancel_booking' booking.pk %}" data-idempotent-form>
+          {% csrf_token %}
+          <input type="hidden" name="idempotency_key" value="{{ cancel_idempotency_key }}" />
+          <button type="submit" class="btn btn-outline-danger btn-sm">Cancel Booking &amp; Refund</button>
+        </form>
+      </div>
+    {% endif %}
+
+    {% if booking.status in 'HELD,ACTIVE' %}
+      <div class="card cv-card p-4 mb-4">
+        <h6 class="fw-bold text-danger">Need Help? Raise an Escrow Dispute</h6>
+        <p class="small text-muted">Freezes funds in escrow until a campus arbitrator reviews condition logs.</p>
+        <form method="post" action="{% url 'rentals:raise_dispute' booking.pk %}">
+          {% csrf_token %}
+          <div class="mb-2">{{ dispute_form.reason }}</div>
+          <button type="submit" class="btn btn-outline-danger btn-sm">Freeze Escrow &amp; Raise Dispute</button>
+        </form>
+      </div>
+    {% endif %}
+
+    {% if is_renter and booking.status in 'RETURNED,RESOLVED' and not has_review %}
+      <div class="card cv-card p-4 mb-4">
+        <h5 class="fw-bold mb-2">Rate This Campus Gear</h5>
+        <form method="post" action="{% url 'rentals:submit_review' booking.pk %}">
+          {% csrf_token %}
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Rating</label>
+            {{ review_form.rating }}
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Review</label>
+            {{ review_form.comment }}
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">Submit Review</button>
+        </form>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-6">
+    {% if booking.dispute_reason or booking.resolution_notes %}
+      <div class="card cv-card p-4 mb-4 border-danger-subtle">
+        <h6 class="fw-bold text-danger">Dispute &amp; Arbitration Details</h6>
+        {% if booking.dispute_reason %}
+          <p class="small mb-2"><strong>Dispute Reason:</strong> {{ booking.dispute_reason }}</p>
+        {% endif %}
+        {% if booking.resolution_notes %}
+          <p class="small mb-0 text-success"><strong>Arbitrator Ruling:</strong> {{ booking.resolution_notes }}</p>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    <div class="card cv-card p-4 mb-4">
+      <h5 class="fw-bold mb-3">Condition &amp; Handover Logs</h5>
+      {% for log in condition_logs %}
+        <div class="border-start border-3 border-primary ps-3 mb-3">
+          <div class="small fw-semibold">{{ log.get_stage_display }} · {{ log.logged_by.username }}</div>
+          <div class="small text-muted">{{ log.created_at|date:"d M Y, h:i A" }}</div>
+          <p class="small mb-0 mt-1">{{ log.notes }}</p>
+        </div>
+      {% empty %}
+        <p class="text-muted small mb-0">No handover or return logs recorded yet.</p>
+      {% endfor %}
+    </div>
+
+    <div class="card cv-card p-4">
+      <h5 class="fw-bold mb-3">Double-Entry Ledger Trail</h5>
+      {% for tx in ledger_txs %}
+        <div class="border rounded p-3 mb-3 bg-light">
+          <div class="d-flex justify-content-between small fw-bold mb-1">
+            <span>TX#{{ tx.pk }} · {{ tx.get_tx_type_display }}</span>
+            <span class="text-muted">{{ tx.created_at|date:"d M, h:i A" }}</span>
+          </div>
+          <div class="mono-hash text-muted mb-2">SHA-256: {{ tx.tx_hash|slice:":20" }}...</div>
+          {% for entry in tx.entries.all %}
+            <div class="d-flex justify-content-between small">
+              <span>
+                <span class="badge {% if entry.entry_type == 'DEBIT' %}bg-danger-subtle text-danger{% else %}bg-success-subtle text-success{% endif %}">
+                  {{ entry.entry_type }}
+                </span>
+                {{ entry.wallet.label }}
+              </span>
+              <span class="fw-semibold">₹{{ entry.amount }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% empty %}
+        <p class="text-muted small mb-0">No ledger entries attached.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
