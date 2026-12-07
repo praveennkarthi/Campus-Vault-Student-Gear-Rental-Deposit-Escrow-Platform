@@ -62,3 +62,11 @@ Open `http://127.0.0.1:8000` in your browser!
   ```powershell
   $env:RUN_SELENIUM='1'; python -m pytest tests/test_selenium_e2e.py -v
   ```
+## Screenshots
+
+| Gear Catalogue | Booking with Live Quote | Ledger Audit |
+|---|---|---|
+| ![Catalogue](## Screenshots
+
+| Gear Catalogue | Booking with Live Quote | Ledger Audit |
+|---|---|---|
