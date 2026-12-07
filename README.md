@@ -62,4 +62,8 @@ Open `http://127.0.0.1:8000` in your browser!
   ```powershell
   $env:RUN_SELENIUM='1'; python -m pytest tests/test_selenium_e2e.py -v
   ```
+  ## Author
 
+**Praveen K** – Bangalore
+GitHub: [praveennkarthi](https://github.com/praveennkarthi)
+  
