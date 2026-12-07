@@ -62,7 +62,10 @@ Open `http://127.0.0.1:8000` in your browser!
   ```powershell
   $env:RUN_SELENIUM='1'; python -m pytest tests/test_selenium_e2e.py -v
   ```
-  ## Author
+## Admin Panel
+
+Go to `http://127.0.0.1:8000/admin/` and log in with the superuser account to add quizzes, questions and answer options.
+## Author
 
 **Praveen K** – Bangalore
 GitHub: [praveennkarthi](https://github.com/praveennkarthi)
